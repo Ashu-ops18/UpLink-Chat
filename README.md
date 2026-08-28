@@ -1,7 +1,7 @@
 #  UpLink Chat
 
 **[💬 Live Demo - UpLink](https://up-link-chat.vercel.app)**
-
+>  **Note:** Since the backend is hosted on Render's free tier, the server may take **4–5 seconds to wake up** when the app is opened. Thanks for your patience!
 
 
 UpLink is a full-stack, real-time messaging application built with the MERN stack. I built this project to dive deep into WebSocket architecture and implement specific algorithmic optimizations for handling chat data efficiently.
