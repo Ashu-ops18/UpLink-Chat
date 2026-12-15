@@ -21,7 +21,9 @@ export default function Chat() {
       const localData = localStorage.getItem(
         process.env.REACT_APP_LOCALHOST_KEY,
       );
-      if (!localData) {
+      const token = localStorage.getItem("chat-app-token");
+      if (!localData || !token) {
+        localStorage.clear();
         navigate("/login");
       } else {
         // Read synchronously from local storage
@@ -33,10 +35,20 @@ export default function Chat() {
 
   useEffect(() => {
     if (currentUser) {
+      const token = localStorage.getItem("chat-app-token");
       socket.current = io(host, {
         transports: ["websocket", "polling"],
         withCredentials: true,
+        auth: { token },
       });
+
+      socket.current.on("connect_error", (err) => {
+        if (err.message === "Unauthorized") {
+          localStorage.clear();
+          navigate("/login");
+        }
+      });
+
       socket.current.emit("add-user", currentUser._id);
 
       // Listen for incoming messages at the top level so we can
@@ -54,7 +66,7 @@ export default function Chat() {
         }
       };
     }
-  }, [currentUser]);
+  }, [currentUser, navigate]);
 
   useEffect(() => {
     const fetchContacts = async () => {

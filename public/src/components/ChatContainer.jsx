@@ -5,9 +5,11 @@ import Logout from "./Logout";
 import Loader from "./Loader";
 import { v4 as uuidv4 } from "uuid";
 import axios from "axios";
+import { useNavigate } from "react-router-dom";
 import { sendMessageRoute, receiveMessageRoute } from "../utils/APIRoutes";
 
 export default function ChatContainer({ currentChat, socket }) {
+  const navigate = useNavigate();
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasMore, setHasMore] = useState(true);
@@ -31,24 +33,42 @@ export default function ChatContainer({ currentChat, socket }) {
       isFetchingRef.current = true;
       blockScrollRef.current = true; // Lock scroll listener during initial load
 
-      const response = await axios.post(receiveMessageRoute, {
-        from: currentUser._id,
-        to: currentChat._id,
-      });
-      setMessages(response.data);
+      try {
+        const token = localStorage.getItem("chat-app-token");
+        const response = await axios.post(
+          receiveMessageRoute,
+          {
+            from: currentUser._id,
+            to: currentChat._id,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+        setMessages(response.data);
 
-      setHasMore(response.data.length === 50);
-      isFetchingRef.current = false;
-      setIsLoading(false);
+        setHasMore(response.data.length === 50);
+        isFetchingRef.current = false;
+        setIsLoading(false);
 
-      // Give the DOM a moment to paint before re-enabling scroll pagination
-      setTimeout(() => {
-        blockScrollRef.current = false;
-      }, 500);
+        // Give the DOM a moment to paint before re-enabling scroll pagination
+        setTimeout(() => {
+          blockScrollRef.current = false;
+        }, 500);
+      } catch (err) {
+        isFetchingRef.current = false;
+        setIsLoading(false);
+        if (err.response?.status === 401) {
+          localStorage.clear();
+          navigate("/login");
+        }
+      }
     };
 
     if (currentChat && currentUser) fetchInitialMessages();
-  }, [currentChat, currentUser]);
+  }, [currentChat, currentUser, navigate]);
 
   // Setup and teardown for real-time socket events
   useEffect(() => {
@@ -104,32 +124,49 @@ export default function ChatContainer({ currentChat, socket }) {
       const previousScrollHeight = e.target.scrollHeight;
       const oldestMessageId = messages[0].id;
 
-      const response = await axios.post(receiveMessageRoute, {
-        from: currentUser._id,
-        to: currentChat._id,
-        cursor: oldestMessageId,
-      });
+      try {
+        const token = localStorage.getItem("chat-app-token");
+        const response = await axios.post(
+          receiveMessageRoute,
+          {
+            from: currentUser._id,
+            to: currentChat._id,
+            cursor: oldestMessageId,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
 
-      if (response.data.length > 0) {
-        const olderMessages = [...response.data].reverse();
+        if (response.data.length > 0) {
+          const olderMessages = [...response.data].reverse();
 
-        setMessages((prev) => {
-          const combined = [...olderMessages, ...prev];
-          // Ensure no duplicate messages sneak in from race conditions
-          return Array.from(
-            new Map(combined.map((msg) => [msg.id, msg])).values(),
-          );
-        });
+          setMessages((prev) => {
+            const combined = [...olderMessages, ...prev];
+            // Ensure no duplicate messages sneak in from race conditions
+            return Array.from(
+              new Map(combined.map((msg) => [msg.id, msg])).values(),
+            );
+          });
 
-        // Wait for render, then offset the scroll position to prevent UI jumping
-        setTimeout(() => {
-          const newScrollHeight = e.target.scrollHeight;
-          e.target.scrollTop = newScrollHeight - previousScrollHeight;
-        }, 50);
-      }
+          // Wait for render, then offset the scroll position to prevent UI jumping
+          setTimeout(() => {
+            const newScrollHeight = e.target.scrollHeight;
+            e.target.scrollTop = newScrollHeight - previousScrollHeight;
+          }, 50);
+        }
 
-      if (response.data.length < 50) {
-        setHasMore(false); // Reached the end of chat history
+        if (response.data.length < 50) {
+          setHasMore(false); // Reached the end of chat history
+        }
+      } catch (err) {
+        if (err.response?.status === 401) {
+          localStorage.clear();
+          navigate("/login");
+          return;
+        }
       }
 
       // Debounce the next fetch
@@ -141,21 +178,37 @@ export default function ChatContainer({ currentChat, socket }) {
 
   // Optimistically render the message while syncing with backend/socket
   const handleSendMsg = async (msg) => {
-    await axios.post(sendMessageRoute, {
-      from: currentUser._id,
-      to: currentChat._id,
-      message: msg,
-    });
+    try {
+      const token = localStorage.getItem("chat-app-token");
+      await axios.post(
+        sendMessageRoute,
+        {
+          from: currentUser._id,
+          to: currentChat._id,
+          message: msg,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
 
-    socket.current.emit("send-msg", {
-      to: currentChat._id,
-      from: currentUser._id,
-      msg,
-    });
+      socket.current.emit("send-msg", {
+        to: currentChat._id,
+        from: currentUser._id,
+        msg,
+      });
 
-    const msgs = [...messages];
-    msgs.push({ fromSelf: true, message: msg });
-    setMessages(msgs);
+      const msgs = [...messages];
+      msgs.push({ fromSelf: true, message: msg });
+      setMessages(msgs);
+    } catch (err) {
+      if (err.response?.status === 401) {
+        localStorage.clear();
+        navigate("/login");
+      }
+    }
   };
 
   return (

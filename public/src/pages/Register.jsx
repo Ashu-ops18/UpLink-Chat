@@ -27,7 +27,10 @@ export default function Register() {
 
   // Auth Guard: Redirect already-logged-in users straight to the dashboard
   useEffect(() => {
-    if (localStorage.getItem(process.env.REACT_APP_LOCALHOST_KEY)) {
+    if (
+      localStorage.getItem(process.env.REACT_APP_LOCALHOST_KEY) &&
+      localStorage.getItem("chat-app-token")
+    ) {
       navigate("/");
     }
   }, [navigate]);
@@ -80,6 +83,7 @@ export default function Register() {
           process.env.REACT_APP_LOCALHOST_KEY,
           JSON.stringify(data.user),
         );
+        localStorage.setItem("chat-app-token", data.token);
         navigate("/");
       }
     }

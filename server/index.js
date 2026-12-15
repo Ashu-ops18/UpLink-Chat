@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const authRoutes = require("./routes/auth");
 const messageRoutes = require("./routes/messages");
 const app = express();
@@ -56,6 +57,21 @@ const io = socket(server, {
 // SYSTEM DESIGN: Global Map used as a high-speed O(1) caching layer
 // to instantly map MongoDB ObjectIDs to active Socket Session IDs.
 global.onlineUsers = new Map();
+
+io.use((socket, next) => {
+  const token = socket.handshake.auth && socket.handshake.auth.token;
+  if (!token) {
+    return next(new Error("Unauthorized"));
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    socket.user = decoded;
+    next();
+  } catch (err) {
+    return next(new Error("Unauthorized"));
+  }
+});
 
 io.on("connection", (socket) => {
   global.chatSocket = socket;

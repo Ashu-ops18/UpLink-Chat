@@ -1,5 +1,6 @@
 const User = require("../models/userModel");
 const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 
 module.exports.login = async (req, res, next) => {
   try {
@@ -16,7 +17,12 @@ module.exports.login = async (req, res, next) => {
 
     // Make sure we don't accidentally leak the password hash back to the frontend
     delete user.password;
-    return res.json({ status: true, user });
+    const token = jwt.sign(
+      { id: user._id, username: user.username },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" },
+    );
+    return res.json({ status: true, user, token });
   } catch (ex) {
     next(ex);
   }
@@ -45,7 +51,12 @@ module.exports.register = async (req, res, next) => {
 
     // Clean up the response object so the frontend doesn't get the hash
     delete user.password;
-    return res.json({ status: true, user });
+    const token = jwt.sign(
+      { id: user._id, username: user.username },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" },
+    );
+    return res.json({ status: true, user, token });
   } catch (ex) {
     next(ex);
   }
