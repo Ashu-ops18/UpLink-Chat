@@ -17,4 +17,6 @@ const MessageSchema = mongoose.Schema(
   }
 );
 
+MessageSchema.index({ users: 1, _id: -1 });
+
 module.exports = mongoose.model("Messages", MessageSchema);
